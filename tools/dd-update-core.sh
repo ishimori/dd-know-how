@@ -123,7 +123,7 @@ for sd in .claude/skills .agents/skills; do
 done
 if [ -n "$TPL_DIR" ]; then
     for t in dd_template.md dd_template_bugfix.md dd_template_tdd.md dd_template_mock.md \
-             dd_template_e2e.md guides.md screen-spec-template.md coding-standards.md; do
+             dd_template_best_of_n.md dd_template_e2e.md guides.md screen-spec-template.md coding-standards.md; do
         pairs+=("$TPL_DIR/$t"$'\t'"templates/$t")
     done
 else

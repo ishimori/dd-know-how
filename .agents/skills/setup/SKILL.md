@@ -76,6 +76,7 @@ dd-know-how がセットアップのソース（コピー元）です。実行�
 │   ├── dd_template_bugfix.md # ← templates/dd_template_bugfix.md（差分テンプレート）
 │   ├── dd_template_tdd.md    # ← templates/dd_template_tdd.md（差分テンプレート）
 │   ├── dd_template_mock.md   # ← templates/dd_template_mock.md（差分テンプレート）
+│   ├── dd_template_best_of_n.md # ← templates/dd_template_best_of_n.md（画面比較時だけ使う補助テンプレート）
 │   ├── dd_template_e2e.md    # ← templates/dd_template_e2e.md（差分テンプレート）
 │   ├── guides.md             # ← templates/guides.md（アプローチ選択ガイド）
 │   ├── screen-spec-template.md # ← templates/screen-spec-template.md（画面仕様書テンプレート）
@@ -238,7 +239,7 @@ Lintエラーを「P規約ID + 修正方針」付きでLLMに返し、自己修�
 | 1 | AGENTS.md の `テンプレート` 行 | 記載パスに `dd_template.md` が存在するか |
 | 2 | SKILL.md の `templates/guides.md` 参照 | 記載パスに `guides.md` が存在するか |
 | 3 | SKILL.md の `doc/da-method.md` 参照 | 記載パスに `da-method.md` が存在するか |
-| 4 | テンプレートフォルダ | `coding-standards.md` が存在するか |
+| 4 | テンプレートフォルダ | `coding-standards.md` と、モック先行用の `dd_template_mock.md`・`dd_template_best_of_n.md` が存在するか |
 | 5 | DDフォルダ | `DD-INDEX.md` が存在するか |
 | 6 | `.claude/hooks/` | `pre-edit-guard.sh` と `post-bash-dd-archive-reminder.sh` が存在するか（Level 2） |
 | 7 | `scripts/` | `dd-index-gen.sh` と `dd-health.sh` が存在するか（Level 2） |
@@ -262,6 +263,7 @@ Lintエラーを「P規約ID + 修正方針」付きでLLMに返し、自己修�
   SKILL.md guides.md    → doc/templates/guides.md        ✓ 存在確認
   SKILL.md da-method.md → doc/da-method.md               ✓ 存在確認
   coding-standards.md   → doc/templates/coding-standards.md ✓ 存在確認
+  モック先行・画面比較  → doc/templates/ に dd_template_mock.md と dd_template_best_of_n.md ✓ 存在確認
   DD-INDEX.md           → doc/DD/DD-INDEX.md                ✓ 存在確認
   pre-edit-guard.sh     → .claude/hooks/pre-edit-guard.sh   ✓ 存在確認 (Level 2)
   dd-index-gen.sh       → scripts/dd-index-gen.sh           ✓ 存在確認 (Level 2)

@@ -45,6 +45,7 @@
 | `doc/templates/dd_template.md` | DD標準テンプレート（受け入れ基準・リスク判定・完了前チェック） |
 | `doc/templates/dd_template_bugfix.md` | バグ修正DD用 差分テンプレート |
 | `doc/templates/dd_template_mock.md` | モック先行DD用 差分テンプレート |
+| `doc/templates/dd_template_best_of_n.md` | 画面の複数案を比較する場合の補助テンプレート（Best of N） |
 | `doc/templates/dd_template_e2e.md` | E2E駆動DD用 差分テンプレート |
 | `doc/templates/dd_template_tdd.md` | TDD駆動DD用 差分テンプレート |
 | `doc/templates/guides.md` | DD作成ガイド（アプローチ選択・命名・サイズ管理・エビデンス） |

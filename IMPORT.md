@@ -142,7 +142,7 @@ your-project/
 │   ├── spec/                      # 仕様書（現在形の正典。DDアーカイブ時に同期チェック）
 │   ├── templates/
 │   │   ├── dd_template.md         # DDテンプレート（受け入れ基準・リスク判定・完了前チェック）
-│   │   ├── dd_template_*.md       # 差分テンプレート（bugfix / tdd / mock / e2e）
+│   │   ├── dd_template_*.md       # 差分テンプレート（bugfix / tdd / mock / e2e）と画面比較用の補助テンプレート（best_of_n）
 │   │   ├── guides.md              # DD作成ガイド（アプローチ選択・基本ルール）
 │   │   └── coding-standards.md    # コーディング基準書
 │   └── archived/
