@@ -88,6 +88,8 @@ echo "doc/reference/a5er_specification.jpn.md" >> .gitignore
 | `doc/reference/a5er_specification.jpn.md` | A5ER 形式仕様（git 管理外。未作成なら公式サイトから取得: https://a5m2.mmatsubara.com/document/v2.21/a5er_specification.jpn.md ） |
 ```
 
+ER図の配置を調整するときは、[Tips　A5M2で表と線の配置をまとめて整える](../../doc/tips/a5er-layout.md)を参照。手直しした位置を保つ方法、候補の比較、再生成時の確認をまとめている。必要な場合は導入先の開発手順に該当箇所を取り込む。
+
 ### 6. 確認
 
 - `bash scripts/doc-check.sh` がエラーなく終わる

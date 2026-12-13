@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 導入先での扱い: セキュリティ修正のため取り込み推奨。`bash scripts/dd-update.sh` の差分レポートで `pre-edit-guard.sh` が「上流だけ変更」として表示される。末尾にプロジェクト固有のルールを足している導入先では「両方変更」になるので、上流の変更だけを手で反映する
 
 ### Added
+- [A5M2のER図で表と線の配置をまとめて整えるTips](doc/tips/a5er-layout.md)を追加。AIへの依頼例、手直しの保持、8表での比較と再生成前の確認を掲載。
 - **画面の操作を複数案から選ぶ Best of N（任意）**。モック先行で同じデータと課題を試し、案を組み合わせた場合も再確認して採用理由と検証例を実装へ渡す。単案の進め方とアプローチの種類は従来どおり。
   - 新規導入では `templates/dd_template_best_of_n.md` を同梱。既存の導入先では `bash scripts/dd-update.sh` で補助テンプレート、`guides.md`、`dd_template_mock.md`、DDスキルの差分を確認できる。
 - **業務アプリ試作プロファイル `templates/prototype/`（任意）** — 業務アプリの試作で毎回伝えていた初期方針を、導入時のオプションにした（`/setup` の 7c と、IMPORT.md の「オプション導入」）。利用先の試作リポジトリでは、同じ方針がそれぞれ別の言い回しで AGENTS.md や画面の規約に書かれていた
