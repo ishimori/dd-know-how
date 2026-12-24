@@ -36,7 +36,7 @@ bash scripts/dd-update.sh                     # dd-know-how との差分レポ�
 ```
 
 `dd-index-gen.sh` は `/dd rebuild-index` からも呼び出される。DD-INDEX の「進行中」「保留・見送り」「完了済み」はヘッダ表のステータス（固定6種: 検討中/進行中/確認待ち/保留/見送り/完了）と配置から自動分類され、補足列（4列目）が「補足」「理由」「主な成果」に流用される。
-`doc-check.sh` は precheck（lint・テストと並ぶDD完了前の集約チェック）への組み込みを推奨。
+`doc-check.sh` は precheck（lint・型検査と並ぶDD完了前の集約チェック）への組み込みを推奨。
 `codex-review.sh` は Codex CLI が使える環境でのみ有効（任意機能）。**DDタスクには組み込まず、ユーザーが「Codexにレビューさせて」と指示した時のみ実行する**（運用: `templates/guides.md` §10、手順: `/dd` スキルの「レビュー依頼」節）。
 
 ---

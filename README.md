@@ -32,7 +32,7 @@ Claude  > アプローチ: 標準（探索的実装）を選択（ロジック�
 
           （…実装。各Phaseの最後に必ず:）
 
-Claude  > 🔬 機械検証: npm test → 42 passed / npx tsc --noEmit → エラーなし
+Claude  > 🔬 機械検証: npm test -- export → 12 passed / npx tsc --noEmit → エラーなし
           📸 エビデンス: DD-013/csv-export-after.png（追加ボタンを赤枠ハイライト）
 
 Claude  > ✅ DD-013 完了報告
@@ -162,10 +162,10 @@ DD本体にファイルパス・設計判断・gotcha がすべて残るため�
 ```markdown
 - [ ] `shared/types.ts` の SiteRole 型を 'admin' → 'site_admin' に変更
 - [ ] 🔬 `npx tsc --noEmit` → 型エラーなし
-- [ ] 🔬 `npm test` → 全テストパス
+- [ ] 🔬 `npm test -- site-role` → 全パス
 ```
 
-期待結果まで書くことで「テスト確認しました」と曖昧に答える余地をなくします。画面を伴うPhaseでは、Playwright MCP でCSSを注入して**注目箇所を赤枠ハイライトしたスクリーンショット**を取得（バグ修正は Before/After ペア）。チェックの集約は `precheck` 1コマンドに寄せることを推奨しています。
+期待結果まで書くことで「テスト確認しました」と曖昧に答える余地をなくします。画面を伴うPhaseでは、Playwright MCP でCSSを注入して**注目箇所を赤枠ハイライトしたスクリーンショット**を取得（バグ修正は Before/After ペア）。lint・型検査・文書検査は `precheck` 1コマンドに集約し、テストは変えた範囲だけを流します。全件のテストはDDごとに流さず、CI か日次に任せます。
 
 ---
 
@@ -249,7 +249,7 @@ doc/DD/DD-042_xxx.md   ──archive──▶   doc/spec/          仕様書（�
 Step 1: DD作成     /dd new 機能名     ← 受け入れ基準・リスク判定を文書化
 Step 2: 仕様確認   認識合わせ          ← ユーザーの「OK」を得てから進む
 Step 3: 実装       Phase単位          ← 各Phaseに機械検証。1モデルで完走
-Step 4: 検証       受け入れ基準照合    ← セルフレビュー1巡 + precheck
+Step 4: 検証       受け入れ基準照合    ← セルフレビュー1巡 + 対象テスト + precheck
 Step 5: 完了       完了報告 → /dd archive ← 必要なら人間が別モデルへレビュー指示
 ```
 

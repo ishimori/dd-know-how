@@ -16,9 +16,10 @@
 | {`npm run dev`} | 開発サーバー起動 |
 | {`npm run build`} | ビルド + 型チェック |
 | {`npm run lint`} | Lint（修正ヒント: `tools/lint-fix-hints.json`） |
-| {`npm test`} | テスト実行 |
+| {`npm test -- <対象>`} | 対象テスト（変えた範囲。作業中もDD完了前もこちら） |
+| {`npm test`} | 全回帰（全件）。流す条件は下の「検証」 |
 | `bash scripts/doc-check.sh` | ドキュメント整合性チェック（DOC-MAP孤児・リンク切れ） |
-| {`npm run precheck`} | DD完了前の集約チェック（lint + テスト + doc-check） |
+| {`npm run precheck`} | DD完了前の集約チェック（lint + 型検査 + doc-check。全件のテストは含めない） |
 
 ## DD設定
 
@@ -28,6 +29,7 @@
 - **スキル**: `/dd new|list|log|archive|search|rebuild-index|health`（Claude Code: `.claude/skills/` / Codex: `.agents/skills/` — 同一内容のミラー）
 - **開発フロー**: DD作成 → 仕様確認 → 実装 → 検証 → 完了（いきなりコードを書かない）
 - **DD省略可**: 原因が明確な単純バグ・誤字やリンクの修正・振る舞いを変えないリファクタ・明白な依存更新・仕様に影響しない見た目だけの変更・既存DDのタスク消化。理由はコミットメッセージへ（目安: `doc/templates/guides.md` §1）
+- **検証**: 変えた範囲の対象テスト + lint・型検査。全回帰はDDごと・コミットごとに流さない（流す条件: `doc/templates/guides.md` §7）。全件の見張り: {CI（push ごと）/ 日次の定時実行 / なし}
 - **レビュー**: DDタスクに組み込まない — 完了報告を見た人間が別モデルへ都度指示（`doc/templates/guides.md` §10）
 - **コミット**: `DD-{番号}: 概要` 形式。stage は対象ファイルを明示する — `git add -A` は並行セッションの作業や秘匿ファイルを巻き込むため使わない
 
