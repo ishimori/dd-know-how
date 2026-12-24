@@ -83,15 +83,23 @@ if [ -n "$DOT_DEVICE" ]; then
     FILE_PATH=$(printf '%s' "$FILE_PATH" | sed -E 's#([^./ ])[. ]+(/|$)#\1\2#g')
 fi
 
-# 指す場所が違うかもしれないパスに 8.3 形式の短い名前（CLAUDE~1・SETTIN~1.JSO）があれば、展開せずに止める。
-# 展開すると、Git Bash 側にある別のフォルダの名前に戻してしまい、判定をすり抜けられる。
-# 短い名前があるのは Windows だけなので、cygpath（Git Bash）があるときだけ見る
+# 8.3 形式の短い名前（CLAUDE~1・SETTIN~1.JSO）を含むパスは、Windows（Node）と同じ場所だと言い切れる
+# C:/… の形にできたときだけ先へ進め、できなければ展開せずに止める。違う場所を見て展開すると、そこにある
+# 別のフォルダの名前に戻してしまい、判定をすり抜けられる。短い名前があるのは Windows だけなので、
+# cygpath（Git Bash）があるときだけ見る
 RE_SHORT='(^|/)[^/.]*~[0-9]+([.][^/.]{0,3})?(/|$)'
-if [ -n "$UNSURE_ROOT" ] && [[ "$FILE_PATH" =~ $RE_SHORT ]] && command -v cygpath >/dev/null 2>&1; then
-    echo "BLOCKED: 短い名前（CLAUDE~1 など）の本当の名前を確かめられないパス ($FILE_PATH) の編集は禁止されています。" >&2
-    echo "  理由: 保護対象のファイルかどうかを判定できないため" >&2
-    echo "  対処: C:/ のようにドライブ文字から始まるパスで指定し直してください" >&2
-    exit 2
+if [[ "$FILE_PATH" =~ $RE_SHORT ]] && command -v cygpath >/dev/null 2>&1; then
+    # 相対パスには、今いるフォルダを C:/… の形で付ける。付けないと、.. が多すぎるとき Windows は C:/ で止まるのに、
+    # Git Bash は自分の / まで上がって別の場所を見る
+    if [ -z "$UNSURE_ROOT" ] && [[ "$FILE_PATH" != [A-Za-z]:/* ]]; then
+        FILE_PATH="$(cygpath -m "$PWD" 2>/dev/null)/$FILE_PATH"
+    fi
+    if [ -n "$UNSURE_ROOT" ] || [[ "$FILE_PATH" != [A-Za-z]:/* ]]; then
+        echo "BLOCKED: 短い名前（CLAUDE~1 など）の本当の名前を確かめられないパス ($FILE_PATH) の編集は禁止されています。" >&2
+        echo "  理由: 保護対象のファイルかどうかを判定できないため" >&2
+        echo "  対処: C:/ のようにドライブ文字から始まるパスで指定し直してください" >&2
+        exit 2
+    fi
 fi
 
 FILE_PATH=$(realpath -m "$FILE_PATH" 2>/dev/null || printf '%s' "$FILE_PATH")  # ./.. を畳み込み（失敗時は素通し）
