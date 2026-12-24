@@ -93,9 +93,10 @@ Level 1 のファイルに加えて:
 
 ```bash
 # スキルをコピー（.claude = Claude Code 用 / .agents = Codex 用。内容は同一 — 正本は .claude 側）
-mkdir -p .claude/skills/dd .agents/skills/dd doc/
-cp dd-know-how/.claude/skills/dd/SKILL.md        .claude/skills/dd/
-cp dd-know-how/.claude/skills/dd/SKILL.md        .agents/skills/dd/
+#   フォルダごとコピーする（SKILL.md は入口で、手順は references/ にある。SKILL.md だけでは動かない）
+mkdir -p .claude/skills .agents/skills doc/
+cp -r dd-know-how/.claude/skills/dd              .claude/skills/
+cp -r dd-know-how/.claude/skills/dd              .agents/skills/
 cp dd-know-how/doc/da-method.md                  doc/
 cp dd-know-how/doc/spec-sync-check.md            doc/
 
@@ -127,13 +128,13 @@ cp dd-know-how/templates/dd-config.example .dd-config
 your-project/
 ├── .claude/
 │   └── skills/
-│       ├── dd/
-│       │   └── SKILL.md           # DD操作（~150行、軽量）— Claude Code 用
+│       ├── dd/                    # DD操作 — Claude Code 用
+│       │   ├── SKILL.md           # 入口（操作の振り分けと共通の決まり）
+│       │   └── references/        # 操作ごとの手順書（必要なものだけ読まれる）
 │       └── (プロジェクト固有のスキルを追加可能)
 ├── .agents/
 │   └── skills/
-│       └── dd/
-│           └── SKILL.md           # 同一内容の Codex 用ミラー（取り込むときは両方を同じ内容にする）
+│       └── dd/                    # 同一内容の Codex 用ミラー（取り込むときは両方を同じ内容にする）
 ├── doc/
 │   ├── DOC-MAP.md                 # ドキュメントインデックス（追加・移動時に更新）
 │   ├── DD/                        # DD設計書（進行中）
@@ -184,24 +185,24 @@ Level 2 以上で導入される `doc/da-method.md` は、深掘りレビュー�
 - [ ] `doc/spec-sync-check.md` が配置されている（アーカイブ時の同期チェック手順）
 - [ ] AGENTS.md が50行程度で、プロジェクト固有の設定（技術スタック・コマンド）が埋まっている
 - [ ] CLAUDE.md の冒頭に `@AGENTS.md` インポート行がある
-- [ ] `.agents/skills/dd/SKILL.md` が `.claude/skills/dd/SKILL.md` と同一内容（`diff` で確認）
+- [ ] `.claude/skills/dd/` に `SKILL.md` と `references/` の6ファイルが揃い、`.agents/skills/dd/` と同一内容（`diff -r .claude/skills/dd .agents/skills/dd` で確認）
 - [ ] `.dd-config` がルート直下にあり、`DD_DIR` / `ARCHIVE_DIR` が実配置と一致している
-- [ ] `bash scripts/dd-index-gen.sh` がエラーなく完走し DD-INDEX.md が生成される
+- [ ] `bash scripts/dd-index-gen.sh` がエラーなく完走し DD-INDEX.md と DD-INDEX-done.md が生成される
 
 ### パス整合性チェック（Level 2 必須）
 
-AGENTS.md と SKILL.md 内のパス参照が、実際のファイル配置と一致しているか `ls` で確認する。**不一致がある場合はファイル内のパスを修正してから再確認する。全パスの存在確認が完了するまでセットアップ完了としないこと。**
+AGENTS.md と DDスキル（SKILL.md と `references/`）内のパス参照が、実際のファイル配置と一致しているか `ls` で確認する。**不一致がある場合はファイル内のパスを修正してから再確認する。全パスの存在確認が完了するまでセットアップ完了としないこと。**
 
 | # | 検証対象 | 確認内容 |
 |---|---------|---------|
 | 1 | AGENTS.md の `テンプレート` 行 | 記載パスに `dd_template.md` が存在するか |
-| 2 | SKILL.md の `templates/guides.md` 参照 | 記載パスに `guides.md` が存在するか |
+| 2 | DDスキル（SKILL.md・`references/create.md`）の `templates/guides.md` 参照 | 記載パスに `guides.md` が存在するか |
 | 3 | SKILL.md の `doc/da-method.md` 参照 | 記載パスに `da-method.md` が存在するか |
 
 ```
 ✓ パス整合性チェック:
   AGENTS.md テンプレート → doc/templates/dd_template.md  ✓ 存在確認
-  SKILL.md guides.md    → doc/templates/guides.md        ✓ 存在確認
+  DDスキル guides.md    → doc/templates/guides.md        ✓ 存在確認
   SKILL.md da-method.md → doc/da-method.md               ✓ 存在確認
 ```
 

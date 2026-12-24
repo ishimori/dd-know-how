@@ -40,7 +40,7 @@ doc/
 **変更箇所:**
 - `.dd-config` の `DD_DIR` / `ARCHIVE_DIR`
 - `AGENTS.md.snippet` のパス参照
-- `.claude/skills/dd/SKILL.md` のパス参照（変更後は `.agents/skills/dd/` ミラーにも同内容を反映）
+- `.claude/skills/dd/`（SKILL.md と `references/`）のパス参照（変更後は `.agents/skills/dd/` ミラーにも同内容を反映）
 
 ### 例2: プロジェクトルート直下
 
@@ -94,7 +94,7 @@ doc/spec/
 ```
 
 **変更箇所:**
-- `.claude/skills/dd/SKILL.md` の仕様書同期チェック参照部分（`.agents/skills/dd/` ミラーにも反映）
+- `.claude/skills/dd/references/archive.md` の仕様書同期チェック参照部分（`.agents/skills/dd/` ミラーにも反映）
 - `spec-sync-check.md` のパス参照
 
 ## 日本語/英語の切り替え

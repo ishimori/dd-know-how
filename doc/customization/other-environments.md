@@ -116,7 +116,7 @@ CursorやWindsurfでは、`.cursorrules` や同等のファイルにDD運用ル�
 ### 手動運用 → Claude Code / Codex
 
 1. 既存のDDファイルはそのまま使用可能
-2. スキルを配置するだけでコマンドが使える（Claude Code: `.claude/skills/dd/SKILL.md` / Codex: `.agents/skills/dd/SKILL.md` — 同一内容）
+2. スキルをフォルダごと配置するだけでコマンドが使える（Claude Code: `.claude/skills/dd/` / Codex: `.agents/skills/dd/` — 同一内容。SKILL.md と `references/` で1組）
 3. AGENTS.md にスニペットを追加（CLAUDE.md は `@AGENTS.md` ポインタ1行）
 
 ### Claude Code / Codex → 他のAI

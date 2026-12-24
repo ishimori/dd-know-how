@@ -11,6 +11,8 @@
 
 ## コマンド
 
+> このファイルは毎セッション全文が読み込まれる。載せるのは日常の開発で使うコマンドだけにし、特定の作業でしか使わない道具・手順は `doc/` の文書に書いて、ここには場所だけを1行で書く（目安16KB。超えると `doc-check.sh` が警告する）。
+
 | コマンド | 用途 |
 |---------|------|
 | {`npm run dev`} | 開発サーバー起動 |
@@ -18,7 +20,7 @@
 | {`npm run lint`} | Lint（修正ヒント: `tools/lint-fix-hints.json`） |
 | {`npm test -- <対象>`} | 対象テスト（変えた範囲。作業中もDD完了前もこちら） |
 | {`npm test`} | 全回帰（全件）。流す条件は下の「検証」 |
-| `bash scripts/doc-check.sh` | ドキュメント整合性チェック（DOC-MAP孤児・リンク切れ） |
+| `bash scripts/doc-check.sh` | ドキュメント整合性チェック（DOC-MAP孤児・リンク切れ・AGENTS.md の大きさ） |
 | {`npm run precheck`} | DD完了前の集約チェック（lint + 型検査 + doc-check。全件のテストは含めない） |
 
 ## DD設定
@@ -41,9 +43,9 @@
 
 ## ドキュメント更新義務
 
-- `doc/` にドキュメントを追加・移動したら `doc/DOC-MAP.md` も更新する
+- `doc/` にドキュメントを追加・移動したら `doc/DOC-MAP.md` も更新する。**DDは載せない**（`doc/DD/`・`doc/archived/DD/` の一覧は、自動生成の索引 `DD-INDEX.md`・`DD-INDEX-done.md` が持つ）
 - 画面・API・DBを変更したら、対応する仕様書も同じ変更で更新する
 
 ## エージェント別の注意
 
-- 編集ガード等の hooks は Claude Code 固有。Codex 等ではガードが効かないがルールは同じ: DD-INDEX.md は直接編集せず `bash scripts/dd-index-gen.sh` で再生成する
+- 編集ガード等の hooks は Claude Code 固有。Codex 等ではガードが効かないがルールは同じ: DD-INDEX.md・DD-INDEX-done.md は直接編集せず `bash scripts/dd-index-gen.sh` で再生成する

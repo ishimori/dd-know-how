@@ -7,7 +7,7 @@
 #   1. ガードレール一式（エージェント設定/フック本体）— LLM が自分のガードを
 #      無効化できないようにする。Claude Code / Codex / .agents の3系統を含む。
 #   2. シークレット（.env 系。.env.example などの見本は除く）
-#   3. 自動生成ファイル（DD-INDEX.md）
+#   3. 自動生成ファイル（DD-INDEX.md・DD-INDEX-done.md）
 #
 # パスは判定前に正規化する: バックスラッシュ→スラッシュ、重複スラッシュ・冗長な
 # ./.. の畳み込み（realpath -m）、NTFS の代替データストリーム指定（::$DATA 等）の除去、
@@ -104,8 +104,8 @@ esac
 
 # --- 3. 自動生成 DD-INDEX（小文字化済みなので dd-index.md で判定） ---
 case "$FILE_PATH" in
-    *dd-index.md)
-        echo "BLOCKED: DD-INDEX.md は自動生成ファイルです。手動編集禁止。" >&2
+    *dd-index.md|*dd-index-done.md)
+        echo "BLOCKED: DD-INDEX.md・DD-INDEX-done.md は自動生成ファイルです。手動編集禁止。" >&2
         echo "  更新: bash scripts/dd-index-gen.sh または /dd rebuild-index" >&2
         exit 2
         ;;

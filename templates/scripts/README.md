@@ -4,9 +4,9 @@
 
 ## ファイル
 
-- `dd-index-gen.sh` — DD-INDEX.md の全量再生成（Bash 版・技術スタック非依存）
+- `dd-index-gen.sh` — DD索引（`DD-INDEX.md`・`DD-INDEX-done.md`）の全量再生成と、次の番号の採番（`--next`）（Bash 版・技術スタック非依存）
 - `dd-health.sh` — DD運用ヘルスチェック（クローズ漏れ・滞留・ログ形骸化・DA雛形残置・ステータス語彙lintの静的分析。`--dd DD-NNN` で単一DDの即時チェック）
-- `doc-check.sh` — DOC-MAP.md と doc/ 配下の整合性チェック（孤児ドキュメント・リンク切れ検出）
+- `doc-check.sh` — DOC-MAP.md と doc/ 配下の整合性チェック（孤児ドキュメント・リンク切れ検出）と、ルートの AGENTS.md・CLAUDE.md が 16KB を超えたときの警告（警告だけなら終了コードは 0）
 - `codex-review.sh` — Codexレビュー実行（**任意・ユーザー指示時のみ**。サブスク認証のCodex CLI導入時のみ。別モデル視点で実装差分をレビューさせAPI課金なし。`--check` で利用可否判定・トークン消費なし）
 - `dd-update.sh` — dd-know-how の配布物との**差分レポート**（読み取り専用。本体は dd-know-how 側の `tools/dd-update-core.sh`）。改行コードの違いを無視して「上流だけ変更／両方変更／ローカルだけ変更／未導入／同一」に仕分け、diff を出す。取り込みはレポートを見て1ファイルずつ手で行う
 
@@ -22,6 +22,8 @@
 bash scripts/dd-index-gen.sh
 # または明示的にパス指定（引数が .dd-config より優先）:
 bash scripts/dd-index-gen.sh --dd-dir doc/DD --archive-dir doc/archived/DD
+bash scripts/dd-index-gen.sh --next           # 次の番号を表示するだけ（例: DD-045。索引は書かない）
+bash scripts/dd-index-gen.sh --next DDK       # 識別子付き系列の次の番号
 
 bash scripts/doc-check.sh            # 終了コード 0=整合 / 1=ERRORあり
 bash scripts/doc-check.sh --doc-dir doc
@@ -35,7 +37,7 @@ bash scripts/dd-health.sh --strict            # ⚠️があれば終了コー�
 bash scripts/dd-update.sh                     # dd-know-how との差分レポート（ファイルは変更しない）
 ```
 
-`dd-index-gen.sh` は `/dd rebuild-index` からも呼び出される。DD-INDEX の「進行中」「保留・見送り」「完了済み」はヘッダ表のステータス（固定6種: 検討中/進行中/確認待ち/保留/見送り/完了）と配置から自動分類され、補足列（4列目）が「補足」「理由」「主な成果」に流用される。
+`dd-index-gen.sh` は `/dd rebuild-index` からも呼び出される。索引はヘッダ表のステータス（固定6種: 検討中/進行中/確認待ち/保留/見送り/完了）と配置から自動分類され、補足列（4列目）が「補足」「理由」「主な成果」に流用される。`DD-INDEX.md` にはDDフォルダにあるもの全部とアーカイブ済みの保留が、`DD-INDEX-done.md` にはアーカイブ済みの完了・見送りが載る。完了済みは増え続けるので、`DD-INDEX-done.md` は全文を読まずに検索して使う。
 `doc-check.sh` は precheck（lint・型検査と並ぶDD完了前の集約チェック）への組み込みを推奨。
 `codex-review.sh` は Codex CLI が使える環境でのみ有効（任意機能）。**DDタスクには組み込まず、ユーザーが「Codexにレビューさせて」と指示した時のみ実行する**（運用: `templates/guides.md` §10、手順: `/dd` スキルの「レビュー依頼」節）。
 
@@ -84,7 +86,7 @@ bash scripts/dd-update.sh                     # dd-know-how との差分レポ�
 | ↳ 対象は**除外リスト方式**にする | 許可リスト方式だと、正本を1本足したときに検査対象へ入れ忘れて素通りする（実際に4件切れていた事例あり） |
 | **スキルミラーの byte-identical 検査**（`.claude/skills` と `.agents/skills`） | 片側だけの改善が静かに失われる |
 | **検査スクリプト自身のユニットテスト** | checker のバグは「✓ OK」の顔で出るため、人間のレビューでは気づけない |
-| **AGENTS.md のバイト予算**（例: 16KB 上限＋残余警告） | ルーターが肥大して読まれなくなる。超過時は上限引き上げではなく縮約へ誘導する |
+| **AGENTS.md のバイト予算**（配布物の `doc-check.sh` は 16KB 超を警告するだけ。超えたら失敗させたい場合に足す） | ルーターが肥大して読まれなくなる。超過時は上限引き上げではなく縮約へ誘導する |
 | 除外した件数と理由を毎回出力する | 「検査した」と「飛ばした」の区別がつく |
 
 > これらは**参考であり配布物ではない。dd-know-how は同期を保証しない。** 読んで、自分のプロジェクトに要るかどうかを判断するためのカタログとして扱うこと。
@@ -120,10 +122,12 @@ bash scripts/dd-update.sh                     # dd-know-how との差分レポ�
 > 旧版のTS移植をお使いの場合は下記で全面差し替えを推奨（旧版には「4列ヘッダ表で補足をステータスと誤読する」「完了済みの主な成果列が常に空になる」問題がある）。
 
 ```typescript
-// dd-index-gen.ts — DD-INDEX.md の全量再生成（Node 版）
+// dd-index-gen.ts — DD索引の全量再生成と、次の番号の採番（Node 版）
 //
-// DDフォルダとアーカイブの全DDファイルからメタデータを抽出し、
-// DD-INDEX.md を生成する。冪等（何度実行しても同じ結果）。
+// DDフォルダとアーカイブの全DDファイルからメタデータを抽出し、索引を2つ生成する。
+// 冪等（何度実行しても同じ結果）。
+//   DD-INDEX.md       進行中・保留（DDフォルダにあるもの全部＋アーカイブ済みの保留）
+//   DD-INDEX-done.md  アーカイブ済みの完了・見送り
 //
 // .sh 版で Windows + Git Bash + 数百件で遅くなる問題への対応。
 // 出力フォーマット・終了コード・コマンドライン引数・.dd-config の解釈は .sh 版を忠実に踏襲。
@@ -131,6 +135,7 @@ bash scripts/dd-update.sh                     # dd-know-how との差分レポ�
 // 使い方（どのディレクトリから実行してもよい・CWD非依存）:
 //   npx tsx scripts/dd-index-gen.ts
 //   npx tsx scripts/dd-index-gen.ts --dd-dir doc/DD --archive-dir doc/archived/DD
+//   npx tsx scripts/dd-index-gen.ts --next [DDK]   # 次の番号を表示するだけ
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, basename, dirname } from 'node:path'
@@ -174,6 +179,7 @@ if (!existsSync('.dd-config') && !existsSync(ddDir) && existsSync('docs/DD')) {
 }
 
 // --- Parse arguments（引数が .dd-config より優先） ---
+let nextSeries = ''
 const argv = process.argv.slice(2)
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i]
@@ -181,6 +187,13 @@ for (let i = 0; i < argv.length; i++) {
     ddDir = argv[++i]
   } else if (a === '--archive-dir') {
     archiveDir = argv[++i]
+  } else if (a === '--next') {
+    nextSeries = 'DD'
+    if (argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')) nextSeries = argv[++i].replace(/-$/, '')
+    if (!/^DD[A-Z]*$/.test(nextSeries)) {
+      console.error(`ERROR: 系列名は DD・DDK のように大文字で指定してください: ${nextSeries}`)
+      process.exit(1)
+    }
   } else {
     console.error(`Unknown option: ${a}`)
     process.exit(1)
@@ -188,6 +201,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 
 const indexFile = join(ddDir, 'DD-INDEX.md')
+const doneFile = join(ddDir, 'DD-INDEX-done.md')
 
 // --- Validate directories ---
 if (!existsSync(ddDir)) {
@@ -197,6 +211,22 @@ if (!existsSync(ddDir)) {
   console.error('    ARCHIVE_DIR="doc/archived/DD"')
   console.error('  （一時的な指定は --dd-dir / --archive-dir 引数でも可）')
   process.exit(1)
+}
+
+// --- 次の番号（--next）: 系列内の最大番号 + 1 を表示して終わる ---
+// 進行中とアーカイブの両方を、本体と番号フォルダ（添付）の両方で数える
+if (nextSeries !== '') {
+  const re = new RegExp(`^${nextSeries}-([0-9]+)`)
+  let max = 0
+  for (const dir of [ddDir, archiveDir]) {
+    if (!existsSync(dir)) continue
+    for (const name of readdirSync(dir)) {
+      const m = name.match(re)
+      if (m) max = Math.max(max, Number(m[1]))
+    }
+  }
+  console.log(`${nextSeries}-${String(max + 1).padStart(3, '0')}`)
+  process.exit(0)
 }
 
 // --- Collect DD files ---
@@ -213,34 +243,9 @@ const ddFiles = collectDdFiles(ddDir)
 const archiveFiles = collectDdFiles(archiveDir)
 const total = ddFiles.length + archiveFiles.length
 
-const EMPTY_INDEX = `# DD 索引
-
-> \`npx tsx scripts/dd-index-gen.ts\` で自動生成。手動編集禁止。
-
-## 進行中
-
-| DD | 件名 | ステータス | 補足 |
-|----|------|-----------|------|
-
-## 保留・見送り
-
-| DD | 件名 | ステータス | 理由 |
-|----|------|-----------|------|
-
-## 完了済み
-
-| DD | 件名 | 主な成果 |
-|----|------|---------|
-`
-
-if (total === 0) {
-  writeFileSync(indexFile, EMPTY_INDEX)
-  console.log(`DD-INDEX.md updated: ${indexFile} (0 件)`)
-  process.exit(0)
-}
-
 // --- Extract metadata from each file ---
-type Section = 'active' | 'hold' | 'archived'
+// active・hold … DD-INDEX.md ／ archived・dropped … DD-INDEX-done.md
+type Section = 'active' | 'hold' | 'archived' | 'dropped'
 type Entry = {
   section: Section
   ddNumber: string
@@ -258,14 +263,14 @@ const extractEntry = (filepath: string, location: 'active' | 'archived'): Entry 
   const ddNumber = sepIdx > 0 ? fname.slice(0, sepIdx) : fname
   const title = sepIdx > 0 ? fname.slice(sepIdx + 1) : '(タイトルなし)'
 
-  // ステータス・補足抽出: 先頭 6 行のメタデータテーブル行（| YYYY-MM-DD ... |）から
+  // ステータス・補足抽出: 先頭 12 行のメタデータテーブル行（| YYYY-MM-DD ... |）から
   // .sh 版の awk は FS='|' の $4 / $5 に相当（先頭の '|' により fields[0] が空になるため
   // fields[3] = ステータス、fields[4] = 補足。3列の旧ヘッダ表では補足は空）
   let status = 'N/A'
   let hosoku = ''
   try {
     const content = readFileSync(filepath, 'utf-8')
-    const lines = content.split(/\r?\n/).slice(0, 6)
+    const lines = content.split(/\r?\n/).slice(0, 12)
     for (const line of lines) {
       if (META_ROW.test(line)) {
         const fields = line.split('|').map((s) => s.trim())
@@ -278,8 +283,10 @@ const extractEntry = (filepath: string, location: 'active' | 'archived'): Entry 
     // ファイル読み込み失敗時は status = 'N/A' のまま
   }
 
-  // セクション判定: ステータスが 保留/見送り で始まれば hold（配置に関わらず優先）
-  const section: Section = /^(保留|見送り)/.test(status) ? 'hold' : location
+  // セクション判定: 保留は配置に関わらず hold。見送りは、アーカイブ前なら hold、アーカイブ済みなら dropped
+  let section: Section = location
+  if (status.startsWith('保留')) section = 'hold'
+  else if (status.startsWith('見送り')) section = location === 'archived' ? 'dropped' : 'hold'
 
   // ソートキー: DD番号から先頭のアルファベットプレフィックス（DD-、DD○-）を除去し、最初の数値部分
   // 例: 'DD-139-2' → '139', 'DD-099-10' → '099'
@@ -305,11 +312,16 @@ const sortFn = (a: Entry, b: Entry): number => {
 const activeEntries = entries.filter((e) => e.section === 'active').sort(sortFn)
 const holdEntries = entries.filter((e) => e.section === 'hold').sort(sortFn)
 const archivedEntries = entries.filter((e) => e.section === 'archived').sort(sortFn)
+const droppedEntries = entries.filter((e) => e.section === 'dropped').sort(sortFn)
 
 const lines: string[] = []
 lines.push('# DD 索引')
 lines.push('')
 lines.push('> `npx tsx scripts/dd-index-gen.ts` で自動生成。手動編集禁止。')
+lines.push('>')
+lines.push(
+  `> アーカイブ済みの完了 ${archivedEntries.length}件・見送り ${droppedEntries.length}件は [DD-INDEX-done.md](DD-INDEX-done.md)（増え続けるので、全文を読まずに検索して使う）。`
+)
 lines.push('')
 
 // 進行中
@@ -322,7 +334,7 @@ for (const e of activeEntries) {
 }
 lines.push('')
 
-// 保留・見送り（固定語彙 保留/見送り のステータスを自動検出）
+// 保留・見送り（見送りがここに出るのは、まだアーカイブしていないものだけ）
 lines.push('## 保留・見送り')
 lines.push('')
 lines.push('| DD | 件名 | ステータス | 理由 |')
@@ -330,20 +342,35 @@ lines.push('|----|------|-----------|------|')
 for (const e of holdEntries) {
   lines.push(`| ${e.ddNumber} | ${e.title} | ${e.status} | ${e.hosoku} |`)
 }
-lines.push('')
-
-// 完了済み（「主な成果」は補足を優先し、無ければステータスを流用 = 旧運用の後方互換）
-lines.push('## 完了済み')
-lines.push('')
-lines.push('| DD | 件名 | 主な成果 |')
-lines.push('|----|------|---------|')
-for (const e of archivedEntries) {
-  lines.push(`| ${e.ddNumber} | ${e.title} | ${e.hosoku || e.status} |`)
-}
-
 writeFileSync(indexFile, lines.join('\n') + '\n')
 
+const done: string[] = []
+done.push('# DD 索引（アーカイブ済み）')
+done.push('')
+done.push('> `npx tsx scripts/dd-index-gen.ts` で自動生成。手動編集禁止。進行中と保留は [DD-INDEX.md](DD-INDEX.md)。')
+done.push('')
+
+// 完了済み（「主な成果」は補足を優先し、無ければステータスを流用 = 旧運用の後方互換）
+done.push('## 完了済み')
+done.push('')
+done.push('| DD | 件名 | 主な成果 |')
+done.push('|----|------|---------|')
+for (const e of archivedEntries) {
+  done.push(`| ${e.ddNumber} | ${e.title} | ${e.hosoku || e.status} |`)
+}
+done.push('')
+
+// 見送り（アーカイブ済み）
+done.push('## 見送り')
+done.push('')
+done.push('| DD | 件名 | ステータス | 理由 |')
+done.push('|----|------|-----------|------|')
+for (const e of droppedEntries) {
+  done.push(`| ${e.ddNumber} | ${e.title} | ${e.status} | ${e.hosoku} |`)
+}
+writeFileSync(doneFile, done.join('\n') + '\n')
+
 console.log(
-  `DD-INDEX.md updated: ${indexFile} (${total} 件: active=${activeEntries.length}, hold=${holdEntries.length}, archived=${archivedEntries.length})`
+  `DD-INDEX.md updated: ${indexFile} + ${basename(doneFile)} (${total} 件: active=${activeEntries.length}, hold=${holdEntries.length}, archived=${archivedEntries.length}, dropped=${droppedEntries.length})`
 )
 ```

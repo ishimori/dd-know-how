@@ -119,6 +119,13 @@ done
 for sd in .claude/skills .agents/skills; do
     if [ -f "$sd/dd/SKILL.md" ]; then
         pairs+=("$sd/dd/SKILL.md"$'\t'".claude/skills/dd/SKILL.md")
+        for r in "$KH"/.claude/skills/dd/references/*.md; do
+            [ -f "$r" ] || continue
+            pairs+=("$sd/dd/references/${r##*/}"$'\t'".claude/skills/dd/references/${r##*/}")
+        done
+        if [ ! -d "$sd/dd/references" ]; then
+            notes+=("$sd/dd は SKILL.md 1枚の旧形式です。現在のDDスキルは SKILL.md（入口）と references/（操作ごとの手順書）で1組なので、取り込むなら全部をまとめて取り込む（片方だけだと動かない）")
+        fi
     fi
 done
 if [ -n "$TPL_DIR" ]; then
@@ -292,14 +299,21 @@ dup_note() {  # dup_note 導入先パス — 同じ内容の複製があれば�
     done <<< "${dups_of[$1]:-}"
     return 0
 }
+declare -A mkdir_shown=()
 cp_lines() {  # cp_lines 上流パス 導入先パス — 同じ内容の複製にも同じ案内を出す
-    local d
+    local d dir
     if [ -n "${kh_dirty[$1]:-}" ]; then
         echo "- ⚠️ dd-know-how 側でこのファイルに未コミットの変更があるため、取り込みコマンドは出しません（cp は作業中の内容を写すため）。コミットしてから再実行してください"
         return 0
     fi
     while IFS= read -r d; do
-        if [ -n "$d" ]; then echo "- 取り込む: cp \"$KH_CP/$1\" \"$d\""; fi
+        [ -n "$d" ] || continue
+        dir="${d%/*}"   # コピー先のフォルダが無ければ、最初の1回だけ作る案内を出す（&& は PowerShell 5.1 で通らないので別の行にする）
+        if [[ "$d" == */* && ! -d "$dir" && -z "${mkdir_shown[$dir]:-}" ]]; then
+            mkdir_shown[$dir]=1
+            echo "- 先にフォルダを作る: mkdir -p \"$dir\""
+        fi
+        echo "- 取り込む: cp \"$KH_CP/$1\" \"$d\""
     done <<< "$2"$'\n'"${dups_of[$2]:-}"
     return 0
 }

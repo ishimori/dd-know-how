@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
-# dd-index-gen.sh — DD-INDEX.md の全量再生成（高速版）
+# dd-index-gen.sh — DD索引の全量再生成（高速版）と、次の番号の採番
 #
-# DDフォルダとアーカイブの全DDファイルからメタデータを抽出し、
-# DD-INDEX.md を生成する。冪等（何度実行しても同じ結果）。
+# DDフォルダとアーカイブの全DDファイルからメタデータを抽出し、索引を2つ生成する。
+# 冪等（何度実行しても同じ結果）。
+#   DD-INDEX.md       進行中・保留（DDフォルダにあるもの全部＋アーカイブ済みの保留）
+#   DD-INDEX-done.md  アーカイブ済みの完了・見送り
+# 2つに分けるのは、完了済みが増え続け、進行中を見るだけでも全件を読むことになるため。
 #
 # 高速化: ファイルごとのサブプロセス起動を排除し、単一 awk で一括処理。
 # 200ファイルでも1秒以内で完了する。
@@ -11,6 +14,8 @@
 # 使い方:
 #   bash scripts/dd-index-gen.sh          # どのディレクトリから実行してもよい（CWD非依存）
 #   bash scripts/dd-index-gen.sh --dd-dir doc/DD --archive-dir doc/archived/DD
+#   bash scripts/dd-index-gen.sh --next       # 次の番号を表示するだけ（例: DD-045。索引は書かない）
+#   bash scripts/dd-index-gen.sh --next DDK   # 識別子付き系列の次の番号（例: DDK-012）
 #
 # パス設定はプロジェクトルート直下の .dd-config（DD_DIR / ARCHIVE_DIR）で行う。
 # 本スクリプトは全プロジェクト共通の配布物 — プロジェクト固有の値をここに直接
@@ -53,15 +58,25 @@ if [ ! -f .dd-config ] && [ ! -d "$DD_DIR" ] && [ -d "docs/DD" ]; then
 fi
 
 # --- Parse arguments ---
+NEXT_SERIES=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dd-dir)      DD_DIR="$2"; shift 2 ;;
         --archive-dir) ARCHIVE_DIR="$2"; shift 2 ;;
+        --next)
+            NEXT_SERIES="DD"; shift
+            if [[ $# -gt 0 && "$1" != --* ]]; then NEXT_SERIES="${1%-}"; shift; fi
+            if ! [[ "$NEXT_SERIES" =~ ^DD[A-Z]*$ ]]; then
+                echo "ERROR: 系列名は DD・DDK のように大文字で指定してください: $NEXT_SERIES" >&2
+                exit 1
+            fi
+            ;;
         *)             echo "Unknown option: $1" >&2; exit 1 ;;
     esac
 done
 
 INDEX_FILE="$DD_DIR/DD-INDEX.md"
+DONE_FILE="$DD_DIR/DD-INDEX-done.md"
 
 # --- Validate directories ---
 if [ ! -d "$DD_DIR" ]; then
@@ -73,6 +88,20 @@ if [ ! -d "$DD_DIR" ]; then
         echo "  （一時的な指定は --dd-dir / --archive-dir 引数でも可）"
     } >&2
     exit 1
+fi
+
+# --- 次の番号（--next）: 系列内の最大番号 + 1 を表示して終わる ---
+# 進行中とアーカイブの両方を数える。本体だけでなく番号フォルダ（添付）も数え、
+# 本体が消えて添付だけ残った番号を使い回さない。
+if [ -n "$NEXT_SERIES" ]; then
+    max=0
+    for f in "$DD_DIR/$NEXT_SERIES"-* "$ARCHIVE_DIR/$NEXT_SERIES"-*; do
+        [[ "${f##*/}" =~ ^DD[A-Z]*-([0-9]+) ]] || continue
+        n=$((10#${BASH_REMATCH[1]}))   # 10# がないと 008・009 を8進数と読んで落ちる
+        if [ "$n" -gt "$max" ]; then max=$n; fi
+    done
+    printf '%s-%03d\n' "$NEXT_SERIES" $((max + 1))
+    exit 0
 fi
 
 # --- Collect DD files ---
@@ -98,32 +127,6 @@ fi
 
 TOTAL=$(( ${#DD_FILES[@]} + ${#ARCHIVE_FILES[@]} ))
 
-if [ "$TOTAL" -eq 0 ]; then
-    # No DD files — write empty index
-    cat > "$INDEX_FILE" <<'EMPTY_INDEX'
-# DD 索引
-
-> `bash scripts/dd-index-gen.sh` で自動生成。手動編集禁止。
-
-## 進行中
-
-| DD | 件名 | ステータス | 補足 |
-|----|------|-----------|------|
-
-## 保留・見送り
-
-| DD | 件名 | ステータス | 理由 |
-|----|------|-----------|------|
-
-## 完了済み
-
-| DD | 件名 | 主な成果 |
-|----|------|---------|
-EMPTY_INDEX
-    echo "DD-INDEX.md updated: $INDEX_FILE (0 件)"
-    exit 0
-fi
-
 # =============================================================================
 # 高速メタデータ抽出: 単一 awk で全ファイルを一括処理
 #
@@ -138,7 +141,8 @@ fi
 #     4番目・5番目のフィールドから取得（3列の旧ヘッダ表では補足は空）
 #
 # 出力形式: section\tDD番号\tタイトル\tステータス\tソートキー\t補足
-#   section: active（進行中） / hold（保留・見送り） / archived（完了済み）
+#   section: active（進行中） / hold（保留、アーカイブ前の見送り） … DD-INDEX.md
+#            archived（完了済み） / dropped（アーカイブ済みの見送り） … DD-INDEX-done.md
 #   補足は空になりうるため必ず最終フィールドに置く（bash の read はタブを IFS 空白
 #   として扱い、連続タブ＝中間の空フィールドを潰して列ズレを起こすため）
 # =============================================================================
@@ -159,7 +163,7 @@ trap 'rm -f "$ENTRIES_TMP"' EXIT
         head -12 "${DD_FILES[@]}" "${ARCHIVE_FILES[@]}" 2>/dev/null
     elif [ "${#DD_FILES[@]}" -gt 0 ]; then
         head -12 "${DD_FILES[@]}" 2>/dev/null
-    else
+    elif [ "${#ARCHIVE_FILES[@]}" -gt 0 ]; then
         head -12 "${ARCHIVE_FILES[@]}" 2>/dev/null
     fi
 } | awk -v ad="$ARCHIVE_DIR" '
@@ -229,12 +233,15 @@ function output_entry() {
     # セクション判定:
     #   archived: ARCHIVE_DIR 配下（前方一致）または archived?/ をパスに含む
     #             （固定正規表現 archived/ だけだと doc/DD/archive/ 等の配置で漏れる）
-    #   hold:     ステータスが 保留/見送り で始まる（配置に関わらず優先）
+    #   hold:     ステータスが 保留 で始まる（配置に関わらず優先）、またはアーカイブ前の 見送り
+    #   dropped:  アーカイブ済みの 見送り
     section = "active"
     if ((ad != "" && index(filepath, ad "/") == 1) || filepath ~ /archived?\//)
         section = "archived"
-    if (index(status, "保留") == 1 || index(status, "見送り") == 1)
+    if (index(status, "保留") == 1)
         section = "hold"
+    else if (index(status, "見送り") == 1)
+        section = (section == "archived") ? "dropped" : "hold"
 
     printf "%s\t%s\t%s\t%s\t%s\t%s\n", section, dd_number, title, status, sort_key, hosoku
 }
@@ -274,57 +281,82 @@ if [ "$TOTAL" -eq 1 ] && [ ! -s "$ENTRIES_TMP" ]; then
 
     SECTION="$LOCATION"
     case "$STATUS" in
-        保留*|見送り*) SECTION="hold" ;;
+        保留*)   SECTION="hold" ;;
+        見送り*) if [ "$LOCATION" = "archived" ]; then SECTION="dropped"; else SECTION="hold"; fi ;;
     esac
 
     SORT_KEY=$(echo "$DD_NUM" | sed 's/^DD[A-Z]*-//; s/-.*//')
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$SECTION" "$DD_NUM" "$TITLE" "$STATUS" "$SORT_KEY" "$HOSOKU" > "$ENTRIES_TMP"
 fi
 
+# --- 並べ替えと件数 ---
+# ソートキー降順。節ごとに grep・sort を呼ぶと fork が増えて遅くなる（Windows の Git Bash）ため、
+# 外部コマンドは最初の sort 1回だけにし、以後は bash の組み込みだけで振り分ける。
+sort -t$'\t' -k5,5nr -o "$ENTRIES_TMP" "$ENTRIES_TMP"
+active_count=0; hold_count=0; archived_count=0; dropped_count=0
+while IFS=$'\t' read -r section _; do
+    case "$section" in
+        active)   active_count=$((active_count + 1)) ;;
+        hold)     hold_count=$((hold_count + 1)) ;;
+        archived) archived_count=$((archived_count + 1)) ;;
+        dropped)  dropped_count=$((dropped_count + 1)) ;;
+    esac
+done < "$ENTRIES_TMP"
+
+print_rows() {  # print_rows 節 — その節の行を表にして出す
+    local section dd_number title status hosoku
+    while IFS=$'\t' read -r section dd_number title status _ hosoku; do
+        [ "$section" = "$1" ] || continue
+        case "$1" in
+            active|hold|dropped) printf '| %s | %s | %s | %s |\n' "$dd_number" "$title" "$status" "$hosoku" ;;
+            # 完了済みは補足欄（4列ヘッダ表の4列目）を優先し、無ければステータス欄を
+            # 流用する（旧運用「完了時ステータスに成果要約を書く」の後方互換）
+            *) printf '| %s | %s | %s |\n' "$dd_number" "$title" "${hosoku:-$status}" ;;
+        esac
+    done < "$ENTRIES_TMP"
+}
+
 # --- Generate DD-INDEX.md ---
 {
     echo "# DD 索引"
     echo ""
     echo "> \`bash scripts/dd-index-gen.sh\` で自動生成。手動編集禁止。"
+    echo ">"
+    echo "> アーカイブ済みの完了 ${archived_count}件・見送り ${dropped_count}件は [DD-INDEX-done.md](DD-INDEX-done.md)（増え続けるので、全文を読まずに検索して使う）。"
     echo ""
-
-    # 進行中（ソートキー降順）
     echo "## 進行中"
     echo ""
     echo "| DD | 件名 | ステータス | 補足 |"
     echo "|----|------|-----------|------|"
-    # NOTE: grep が0件マッチで exit 1 を返すと pipefail+set -e で script 全体が落ちるため `|| true` で握りつぶす
-    { grep '^active' "$ENTRIES_TMP" || true; } | sort -t$'\t' -k5,5nr | while IFS=$'\t' read -r _ dd_number title status _ hosoku; do
-        printf '| %s | %s | %s | %s |\n' "$dd_number" "$title" "$status" "$hosoku"
-    done
+    print_rows active
     echo ""
-
-    # 保留・見送り（固定語彙 保留/見送り のステータスを自動検出。ソートキー降順）
+    # 見送りがここに出るのは、まだアーカイブしていないものだけ
     echo "## 保留・見送り"
     echo ""
     echo "| DD | 件名 | ステータス | 理由 |"
     echo "|----|------|-----------|------|"
-    { grep '^hold' "$ENTRIES_TMP" || true; } | sort -t$'\t' -k5,5nr | while IFS=$'\t' read -r _ dd_number title status _ hosoku; do
-        printf '| %s | %s | %s | %s |\n' "$dd_number" "$title" "$status" "$hosoku"
-    done
-    echo ""
+    print_rows hold
+} > "$INDEX_FILE"
 
-    # 完了済み（ソートキー降順）
+# --- Generate DD-INDEX-done.md ---
+{
+    echo "# DD 索引（アーカイブ済み）"
+    echo ""
+    echo "> \`bash scripts/dd-index-gen.sh\` で自動生成。手動編集禁止。進行中と保留は [DD-INDEX.md](DD-INDEX.md)。"
+    echo ""
     echo "## 完了済み"
     echo ""
     echo "| DD | 件名 | 主な成果 |"
     echo "|----|------|---------|"
-    # 「主な成果」列は補足欄（4列ヘッダ表の4列目）を優先し、無ければステータス欄を
-    # 流用する（旧運用「完了時ステータスに成果要約を書く」の後方互換）。
-    { grep '^archived' "$ENTRIES_TMP" || true; } | sort -t$'\t' -k5,5nr | while IFS=$'\t' read -r _ dd_number title status _ hosoku; do
-        printf '| %s | %s | %s |\n' "$dd_number" "$title" "${hosoku:-$status}"
-    done
-} > "$INDEX_FILE"
+    print_rows archived
+    echo ""
+    # 索引は検索で1行だけ取り出して使うので、完了と見分けられるようステータス列を残す
+    echo "## 見送り"
+    echo ""
+    echo "| DD | 件名 | ステータス | 理由 |"
+    echo "|----|------|-----------|------|"
+    print_rows dropped
+} > "$DONE_FILE"
 
 # --- Report ---
-# NOTE: grep -c は0件マッチ時に "0" を出力して exit 1 するため、`|| echo 0` だと "0\n0" が混入する。`|| true` で exit だけ握る。
-active_count=$(grep -c '^active' "$ENTRIES_TMP" 2>/dev/null || true)
-hold_count=$(grep -c '^hold' "$ENTRIES_TMP" 2>/dev/null || true)
-archived_count=$(grep -c '^archived' "$ENTRIES_TMP" 2>/dev/null || true)
-
-echo "DD-INDEX.md updated: $INDEX_FILE ($TOTAL 件: active=$active_count, hold=$hold_count, archived=$archived_count)"
+echo "DD-INDEX.md updated: $INDEX_FILE + ${DONE_FILE##*/} ($TOTAL 件: active=$active_count, hold=$hold_count, archived=$archived_count, dropped=$dropped_count)"

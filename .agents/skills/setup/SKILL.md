@@ -65,7 +65,7 @@ dd-know-how がセットアップのソース（コピー元）です。実行�
 ```
 {対象プロジェクト}/
 ├── {DDフォルダ}/              # 例: doc/DD/
-│   ├── DD-INDEX.md           # ← templates/DD-INDEX.md（検索インデックス）
+│   ├── DD-INDEX.md           # ← templates/DD-INDEX.md（検索インデックス。Level 2 ではステップ9のスクリプト実行で、DD-INDEX.md と DD-INDEX-done.md に作り直される）
 │   └── (空、またはサンプルDD)
 ├── {DDフォルダ}/../DOC-MAP.md  # ← templates/DOC-MAP.md（ドキュメントインデックス。実パスに合わせて表内を調整）
 ├── {DDフォルダ}/../spec/       # 仕様書フォルダ（現在形の正典。最初は空でよい）
@@ -94,12 +94,12 @@ dd-know-how がセットアップのソース（コピー元）です。実行�
 │   │   ├── pre-edit-guard.sh                 # ← templates/hooks/（重要ファイル編集ガード）
 │   │   └── post-edit-lint.mjs                # ← templates/hooks/（Lint即時フィードバック。ステップ7bで導入を選択した場合のみ）
 │   └── skills/
-│       └── dd/
-│           └── SKILL.md      # ← .claude/skills/dd/SKILL.md（正本）
+│       └── dd/               # ← .claude/skills/dd/ をフォルダごとコピー（正本。SKILL.md だけでは動かない）
+│           ├── SKILL.md      #    入口（操作の振り分けと共通の決まり）
+│           └── references/   #    操作ごとの手順書（create / resume / find / archive / review / maintain）
 ├── .agents/
 │   └── skills/
-│       └── dd/
-│           └── SKILL.md      # ← 同じ正本ファイルをコピー（Codex 用ミラー。内容は .claude 側と同一）
+│       └── dd/               # ← 同じ正本をフォルダごとコピー（Codex 用ミラー。内容は .claude 側と同一）
 ├── doc/
 │   ├── da-method.md          # ← doc/da-method.md（参考: DA深掘り手法）
 │   └── spec-sync-check.md    # ← doc/spec-sync-check.md（アーカイブ時の仕様書同期チェック手順）
@@ -180,12 +180,12 @@ Hooks はLLMの行動を制限するガードレールであり、LLM自身が�
 
 指示ファイルは **AGENTS.md が正本**（Codex は直接、Claude Code は CLAUDE.md の `@AGENTS.md` インポート経由で読む）。**同じ内容を2ファイルに書かないこと。**
 
-**AGENTS.md** — `templates/AGENTS.md.snippet` をベースに作成する。**全体を50行程度に収めること**（全セッションのコンテキストに常駐するため、詳細は doc/ 配下に置き、AGENTS.md はポインタ集に徹する）。
+**AGENTS.md** — `templates/AGENTS.md.snippet` をベースに作成する。**全体を50行程度に収めること**（全セッションのコンテキストに常駐するため、コマンド表には日常の開発で使うものだけを載せ、詳細は doc/ 配下に置き、AGENTS.md はポインタ集に徹する）。
 
 - **存在しない場合**: スニペットをコピーし、`{...}` プレースホルダ（プロジェクト説明・技術スタック・コマンド）を対象プロジェクトの実体（package.json / pyproject.toml 等）から埋める。実体から判断できない項目はユーザーに確認する
 - **存在する場合**: スニペットのうち「DD設定」「コーディング規約」「ドキュメント更新義務」セクションのみ末尾に追記（重複チェック）。既存内容の削除・要約はユーザーの合意なしに行わない
 - どちらの場合も、「DD設定」の「全件の見張り」は、CI の設定（`.github/workflows/` など）を見て、全件のテストを push ごとに流していれば CI、定時に流していれば日次、どちらも無ければ「なし」と書く
-- 50行を大きく超える内容（コマンドの詳細説明・運用手順など）は doc/ 配下のドキュメントに移し、AGENTS.md からはパスで参照する
+- 50行を大きく超える内容（コマンドの詳細説明・運用手順など）は doc/ 配下のドキュメントに移し、AGENTS.md からはパスで参照する。既存の AGENTS.md が 16KB を超えている場合（`doc-check.sh` が警告する）は、移す候補をユーザーに示して確認する
 
 **CLAUDE.md** —
 
@@ -225,8 +225,8 @@ Lintエラーを「P規約ID + 修正方針」付きでLLMに返し、自己修�
 
 **人間・LLM向けドキュメント**: コピーしたファイル内のパス参照を実配置に合わせて更新:
 
-- `doc/DD/` → 実際のDDフォルダパス（AGENTS.md・SKILL.md・DOC-MAP.md）
-- `doc/templates/` → 実際のテンプレートフォルダパス
+- `doc/DD/` → 実際のDDフォルダパス（AGENTS.md・DDスキル〔SKILL.md と references/〕・DOC-MAP.md）
+- `doc/templates/` → 実際のテンプレートフォルダパス（同上）
 - `doc/archived/DD/` → 実際のアーカイブフォルダパス
 
 > `.dd-config` と AGENTS.md「DD設定」は同じ値を指すこと（食い違うと機械とLLMの挙動が割れる）。
@@ -238,7 +238,7 @@ Lintエラーを「P規約ID + 修正方針」付きでLLMに返し、自己修�
 | # | 検証対象 | 確認内容 |
 |---|---------|---------|
 | 1 | AGENTS.md の `テンプレート` 行 | 記載パスに `dd_template.md` が存在するか |
-| 2 | SKILL.md の `templates/guides.md` 参照 | 記載パスに `guides.md` が存在するか |
+| 2 | DDスキル（SKILL.md・`references/create.md`）の `templates/guides.md` 参照 | 記載パスに `guides.md` が存在するか |
 | 3 | SKILL.md の `doc/da-method.md` 参照 | 記載パスに `da-method.md` が存在するか |
 | 4 | テンプレートフォルダ | `coding-standards.md` と、モック先行用の `dd_template_mock.md`・`dd_template_best_of_n.md` が存在するか |
 | 5 | DDフォルダ | `DD-INDEX.md` が存在するか |
@@ -247,21 +247,21 @@ Lintエラーを「P規約ID + 修正方針」付きでLLMに返し、自己修�
 | 8 | doc/ 直下 | `DOC-MAP.md` が存在し、表内のパスが実配置と一致しているか |
 | 9 | AGENTS.md | 50行程度に収まっているか、`doc/DOC-MAP.md` への参照があるか |
 | 10 | CLAUDE.md | 冒頭に `@AGENTS.md` インポート行があるか |
-| 11 | `.agents/skills/dd/` | `SKILL.md` が `.claude/skills/dd/SKILL.md` と同一内容か（Level 2。`diff` で確認） |
+| 11 | `.claude/skills/dd/` と `.agents/skills/dd/` | `SKILL.md` と `references/` の6ファイルが揃い、両方が同一内容か（Level 2。`diff -r .claude/skills/dd .agents/skills/dd` で確認） |
 | 12 | `.dd-config`（ルート直下） | 存在し、`DD_DIR` / `ARCHIVE_DIR` の指す実フォルダが存在するか（Level 2） |
 
 **検証手順:**
 1. 対象プロジェクトの AGENTS.md からテンプレートパスを読み取る
-2. SKILL.md 内のパス参照を全て抽出する
+2. DDスキル（SKILL.md と `references/`）内のパス参照を全て抽出する
 3. 各パスに対して `ls` でファイルの存在を確認する（Level 2 なら `bash scripts/doc-check.sh` で DOC-MAP の検証を自動化できる）
 4. 不一致があればファイル内のパスを修正し、再度確認する
-5. Level 2 なら `bash scripts/dd-index-gen.sh` を一度実行し、エラーなく完走して DD-INDEX.md が生成されることを確認する（`.dd-config` の実効テスト）
+5. Level 2 なら `bash scripts/dd-index-gen.sh` を一度実行し、エラーなく完走して DD-INDEX.md と DD-INDEX-done.md が生成されることを確認する（`.dd-config` の実効テスト）
 
 ```
 ✓ パス整合性チェック:
   AGENTS.md テンプレート → doc/templates/dd_template.md  ✓ 存在確認
   CLAUDE.md             → @AGENTS.md インポート行あり     ✓ 確認
-  SKILL.md guides.md    → doc/templates/guides.md        ✓ 存在確認
+  DDスキル guides.md    → doc/templates/guides.md        ✓ 存在確認
   SKILL.md da-method.md → doc/da-method.md               ✓ 存在確認
   coding-standards.md   → doc/templates/coding-standards.md ✓ 存在確認
   モック先行・画面比較  → doc/templates/ に dd_template_mock.md と dd_template_best_of_n.md ✓ 存在確認
