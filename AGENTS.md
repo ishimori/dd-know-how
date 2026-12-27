@@ -1,55 +1,16 @@
-# DD-Know-How プロジェクト設定
+# DD-Know-How の開発
 
-全エージェント共通の正本です（Codex はこのファイルを直接、Claude Code は CLAUDE.md の `@AGENTS.md` インポート経由で読む）。
+ここは DD の手法・スキル・テンプレートを配布するリポジトリ。Claude Code は `CLAUDE.md` の `@AGENTS.md` から、この正本を読む。
 
-## DD設定
+## 配布元での作業
 
-- **DDフォルダ**: `doc/DD/`
-- **アーカイブ**: `doc/archived/DD/`
-- **テンプレート**: `templates/dd_template.md`
-- **インデックス**: `doc/DD/DD-INDEX.md`（進行中・保留）・`doc/DD/DD-INDEX-done.md`（アーカイブ済み。検索して使う）
-- **パス設定**: ルート直下 `.dd-config`（スクリプト・フックはここを読む。`templates/dd-config.example` 参照）
-- **ステータス**: 固定6種（検討中/進行中/確認待ち/保留/見送り/完了）+ 補足列（語彙ルール: `templates/guides.md` §3）
+- このリポジトリ自身の開発では **DD を起票しない**。作業計画と進捗はセッション内で管理する。変更と理由は `CHANGELOG.md` の未リリース欄とコミットに残す。
+- 既存の導入先に反映してもらう変更は `doc/UPGRADE-NOTICE.md` に対象・手順・確認方法を書く。導入方法が変わるときは `IMPORT.md` とセットアップスキルも合わせる。
+- 正本は `.claude/skills/`。編集後に `bash tools/skills-sync.sh` で `.agents/skills/` を生成し、`bash tools/skills-sync.sh --check` で一致を確かめる。ミラーは直接編集しない。
+- 変更した範囲を検証し、`git diff --check` で差分を確認する。コミット時は対象ファイルを指定する。
 
-## 利用可能なスキル
+## 導入先との区別
 
-> スキル正本は `.claude/skills/`（Claude Code が読む）。`.agents/skills/`（Codex が読む）は `bash tools/skills-sync.sh` が生成する同一内容のミラー — 直接編集しない。
-
-### DD管理
-- `/dd new タイトル` - 新規DD作成
-- `/dd list` - DD一覧
-- `/dd log メモ` - ログ追記
-- `/dd archive 番号` - アーカイブ
-- `/dd search キーワード` - DD検索
-- `/dd rebuild-index` - インデックス再構築
-- `/dd health` - DD運用ヘルスチェック（滞留・クローズ漏れ・形骸化の検出）
-- DA 深掘り手法（参考文書）: `doc/da-method.md`
-- `/setup パス` - 外部プロジェクトへDD導入
-
-（Codex ではスラッシュの代わりに `$dd` / `$setup` で呼び出す）
-
-## 開発フロー
-
-詳細は `doc/development-flow.md`（5ステップ）を参照。
-
-## プロジェクト固有の設定
-
-```markdown
-<!-- プロジェクトに合わせて以下を編集 -->
-
-## 技術スタック
-- フロントエンド:
-- バックエンド:
-- データベース:
-- インフラ:
-
-## コーディング規約
-- 詳細: `templates/coding-standards.md`（コーディング基準書）
-- コードレビュー時はこの基準書に基づいて評価する
-
-## テスト方針
--
-
-## セキュリティ要件
--
-```
+- `templates/AGENTS.md.snippet` と DD スキルは導入先向け。導入先では各プロジェクトの DD 運用に従う。配布元のこのファイルをコピーしない。
+- 導入・更新・動作は一時的なサンプルプロジェクトで確かめる。配布元に `.dd-config`・DD 本体・索引を作らず、実際の導入先にも検証のための変更を加えない。
+- 更新レポートは `bash tools/dd-update-core.sh --target <サンプルのパス>` で確認する。差分の報告にとどめ、導入先の独自設定を自動で上書きしない。

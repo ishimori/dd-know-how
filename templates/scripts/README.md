@@ -7,6 +7,7 @@
 - `dd-index-gen.sh` — DD索引（`DD-INDEX.md`・`DD-INDEX-done.md`）の全量再生成と、次の番号の採番（`--next`）（Bash 版・技術スタック非依存）
 - `dd-health.sh` — DD運用ヘルスチェック（クローズ漏れ・滞留・ログ形骸化・DA雛形残置・ステータス語彙lintの静的分析。`--dd DD-NNN` で単一DDの即時チェック）
 - `doc-check.sh` — DOC-MAP.md と doc/ 配下の整合性チェック（孤児ドキュメント・リンク切れ検出）と、ルートの AGENTS.md・CLAUDE.md が 16KB を超えたときの警告（警告だけなら終了コードは 0）
+- `dd-check.py` — 既存の試験の計測・前回比較、前提確認と重複実行防止（任意。使い方は下の「試験の時間と重複実行」）
 - `codex-review.sh` — Codexレビュー実行（**任意・ユーザー指示時のみ**。サブスク認証のCodex CLI導入時のみ。別モデル視点で実装差分をレビューさせAPI課金なし。`--check` で利用可否判定・トークン消費なし）
 - `dd-update.sh` — dd-know-how の配布物との**差分レポート**（読み取り専用。本体は dd-know-how 側の `tools/dd-update-core.sh`）。改行コードの違いを無視して「上流だけ変更／両方変更／ローカルだけ変更／未導入／同一」に仕分け、diff を出す。取り込みはレポートを見て1ファイルずつ手で行う
 
@@ -15,6 +16,56 @@
 全スクリプトは**自己位置からプロジェクトルートを解決**するため、どのディレクトリから実行してもよい（CWD非依存）。DD フォルダ等のパスは**ルート直下の `.dd-config`**（`templates/dd-config.example` 参照）から読む。
 
 **⛔ スクリプト本体にプロジェクト固有のパスを書かないこと** — スクリプトは dd-know-how からの上書き更新で差し替わる配布物であり、設定は `.dd-config` だけが生き残る。
+
+## 試験の時間と重複実行（任意）
+
+`dd-check.py` は Git と Python 3.9 以上の標準ライブラリで動く。Python・Node.js 等の既存コマンドを1回実行し、総時間、前回成功からの変化、目標超過を表示する。既存の仕組みで同じことができればそちらを使う。計測専用のランタイムを必須にしない。
+
+### 普段のコマンドに組み込む
+
+`templates/scripts/dd-check.py` を導入先の `scripts/` にコピーする。以下はプロジェクトのルートでの例。対象を絞る引数や実行環境を既存のものに置き換える。`--` 以降はプログラムと引数をそのまま渡す。複数の処理はプロジェクトのスクリプトにまとめ、途中の失敗を終了コードで返す。Windows では `bash` が WSL を指す場合がある。Git Bash 用のスクリプトなら、前提確認・本体の両方でインストール先の実パス（例 `"C:/Program Files/Git/bin/bash.exe"`）を指定する。
+
+```bash
+# Python / pytest。{junit} は今回限りの空いているファイル名に置換される
+python scripts/dd-check.py target linux-prices -- python -m pytest tests/test_prices.py --junitxml={junit}
+
+# Node.js の標準テストランナー（JUnit 出力対応版）。人向けの出力も維持する
+python scripts/dd-check.py target win-orders -- node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination={junit} tests/orders.test.cjs
+
+# 共通検査は統括が合流後に実行。--before は -- の直前に置く
+python scripts/dd-check.py full win-all --once wave-03 --before bash scripts/test-ready.sh -- bash scripts/full.sh
+python scripts/dd-check.py e2e win-850 --goal save 2 --once wave-03 --before bash scripts/ui-ready.sh -- bash scripts/test-ui.sh
+```
+
+- 種別は `target`（作業中）、`precheck`（lint・型・文書）、`dd`（完了時の対象検査）、`full`（全回帰）、`e2e`（全画面）。目標と要改善の秒数は AGENTS.md とそろえ、変更時は `--budget 15 45` のように指定する。時間の超過は警告だけで、2回続けて要改善を超えたら改善DDを提案する。
+- 次の引数は環境・試験範囲・データ量を表す固定 ID。条件が変われば別の ID にする。ID は半角英小文字か数字で始め、英小文字・数字・`-`・`_` の64文字以内。比較対象は同じ種別・ID で、本体と前提確認のコマンドも同じ直近の成功。同じ ID でコマンドを変えた場合は比較しない旨を表示し、成功時に記録を置き換える。総時間には前提確認も含む。試験・準備・操作の増加は **0.5秒以上かつ20%以上** の上位10件を表示する。
+- `--before` には必要な確認だけをまとめる。試験専用の接続先か、既定の資格で接続できるか、指定のブラウザーで空ページを開いて閉じられるか等を短い制限時間付きで確かめる。失敗時は非ゼロで止め、本体を起動しない。DB の作成・初期化・設定変更はしない。`--once`・`--exclusive`・`--goal`・`--budget` は `--before` より前に置く。前提確認側にも同じ名前の引数がある場合は、前提確認用スクリプトの中で指定する。
+- 同じ種別・ID の同時実行を防ぎ、`full`・`e2e`・`--exclusive` を付けた対象検査は互いにも排他する。統括は同じ検証対象に同じ `--once` ID を配る。同じ種別・ID・統合ID で成功後の再実行は「未実行」として非ゼロで止める。ソースの同一性は推測しない。途中で変更があれば影響を確認して統合IDを変える。別のクローン・CI には排他が及ばない。
+- 記録先は `git rev-parse --git-common-dir` が示す場所の `dd-check/`。同じ Git 作業元を使う worktree で共有する。残すのは直近の成功値、コマンドと項目名のハッシュ、明示した ID による完走印。中断後に `.lock` が残ったら、他の利用者と子プロセスが終了したことを確認して、該当する空のロックディレクトリだけを取り除く。自動でロックを破らない。
+- 完走印と成功記録は自動削除しない。どの作業でも使用していないことを確認してから、終了した統合IDの `<種別>.<対象ID>.<統合ID>.ok` や、廃止した対象の `<種別>.<対象ID>.json` だけを取り除ける。完走印を消すと同じ統合IDで再実行でき、成功記録を消すと次回は比較できない。
+
+### 試験別・操作別の値
+
+JUnit XML の `testcase` から成功・失敗・スキップと時間を集計する。JUnit に出ない処理は、普段のテストから `DD_CHECK_EVENTS` で渡された今回限りのファイルに、UTF-8 で1行1件の JSON 配列 `[種類, 固定名, 秒数]` を追記できる。時間は単調時計で計測する。資格情報や実データはコマンド・ID・テスト名・報告に入れない。JUnit と追加イベントに同じ試験を二重に出さない。
+
+```python
+# Python。準備処理の直後に記録（json, os, time を import 済み）
+if path := os.environ.get("DD_CHECK_EVENTS"):
+    with open(path, "a", encoding="utf-8") as out:
+        print(json.dumps(["setup", "seed", time.perf_counter() - start]), file=out)
+```
+
+```js
+// Node.js（node:fs の appendFileSync を import 済み）。押下から成功表示と次の操作が可能になるまでを測った後に記録
+if (process.env.DD_CHECK_EVENTS) {
+  const seconds = (performance.now() - start) / 1000
+  appendFileSync(process.env.DD_CHECK_EVENTS, JSON.stringify(["save", "detail", seconds]) + "\n")
+}
+```
+
+- 種類は `pass`・`fail`・`skip`（試験）、`setup`（準備）、`edit`・`search`・`open`・`save`・`export`（操作）。操作の初期目標は guides.md §8。複数回観測した同じ種類・固定名の所要時間は最大値を採る。並列ワーカーは結果を親でまとめて書く。
+- JUnit の指定もイベントファイルもなければ総時間のみ。イベントを送らない場合はファイルを作らない。空のイベントファイルや試験が1件もない JUnit は記録漏れと区別できないため計測不備とする。失敗・全件スキップ・指定した JUnit の欠落・計測形式の不備は非ゼロで返し、前回の成功記録を維持する。本体や前提確認が非ゼロで終了した場合はそのコードを優先し、自動で再実行しない。スキップした項目は成功に含めない。
+- 操作の目標超過の通知と、合意した受け入れ基準の合否は分ける。必要な操作が報告されているか、実用件数で基準を満たしたかは担当のシナリオで検証する。
 
 ## 使い方
 

@@ -116,6 +116,8 @@ cp dd-know-how/templates/dd-config.example .dd-config
 #   （スクリプト本体は編集禁止 — パスは .dd-config だけに書く。上書き更新で消えないため）
 ```
 
+**試験がある場合**は [setup の試験の計測](.claude/skills/setup/SKILL.md#試験の計測) に沿って対象テストと全回帰の入口を分ける。通常の実行で前回比が分かるようにし、DB・ブラウザーが必要な検査は起動前に前提を確かめる。既存の仕組みを優先する。Git と Python 3.9 以上が使えれば、[計測スクリプトの手順](templates/scripts/README.md#試験の時間と重複実行任意) で Python・Node.js 等の試験に組み込める。既存の AGENTS.md・コマンド・同名ファイルは比較して足りない部分だけを反映する。導入確認は対象1件と無害な代役で行う。
+
 **導入後に使えるコマンド:**
 - `/dd new タイトル` — DD作成
 - `/dd list` — DD一覧

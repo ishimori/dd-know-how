@@ -104,6 +104,9 @@ pairs=()
 for s in dd-index-gen.sh dd-health.sh doc-check.sh dd-update.sh; do
     pairs+=("scripts/$s"$'\t'"templates/scripts/$s")
 done
+if [ -f scripts/dd-check.py ]; then
+    pairs+=("scripts/dd-check.py"$'\t'"templates/scripts/dd-check.py")
+fi
 if [ -f scripts/codex-review.sh ]; then
     pairs+=("scripts/codex-review.sh"$'\t'"templates/scripts/codex-review.sh")
 fi
