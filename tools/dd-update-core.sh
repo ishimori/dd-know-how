@@ -339,7 +339,9 @@ if [ ${#kh_dirty[@]} -gt 0 ]; then
     echo "  ⚠️ dd-know-how の作業ツリーに未コミットの変更があります（比較には使っていません）: ${!kh_dirty[*]}"
 fi
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    echo "- 導入先ブランチ: $(git rev-parse --abbrev-ref HEAD)"
+    # 初回コミット前でも HEAD の指すブランチ名は読める。detached HEAD は従来どおり HEAD と表示。
+    target_branch="$(git symbolic-ref --quiet --short HEAD || printf '%s' HEAD)"
+    echo "- 導入先ブランチ: $target_branch"
     if [ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]; then
         echo "  ℹ️ 導入先に未コミットの変更があります。取り込む前にコミットしておくと、取り込んだ分だけを git diff で確認できます"
     fi
