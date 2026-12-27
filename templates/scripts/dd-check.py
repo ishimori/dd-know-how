@@ -121,12 +121,6 @@ def report(args, elapsed, previous, items):
     old = previous.get("total")
     delta = f" 前回成功比 {elapsed-old:+.2f}秒 ({(elapsed/old-1):+.0%})" if old else ""
     print(f"{args.kind} {args.scope} {elapsed:.2f}秒{delta}")
-    if elapsed > args.target:
-        print(f"警告: 目標 {args.target:g}秒を超過")
-    if elapsed > args.limit:
-        print(f"要改善: {args.limit:g}秒超。準備と試験本体を分けて確認")
-        if old and old > args.limit:
-            print("連続超過: 改善DDを提案してください")
     increases, times = [], {}
     for (kind, name), seconds in samples.items():
         key = digest([kind, name])
@@ -141,6 +135,28 @@ def report(args, elapsed, previous, items):
     for _, kind, name, before, now in sorted(increases, reverse=True)[:10]:
         print(f"増加 {kind} {name} {before:.2f}秒 → {now:.2f}秒")
     return {"total": elapsed, "times": times}, counts
+
+
+def duration_notice(args, elapsed, previous):
+    """Compare successful runs only. Alert once per sustained level."""
+    budget = [args.target, args.limit]
+    if previous.get("budget") != budget:
+        previous = {}
+    before = previous.get("total", 0)
+    level = previous.get("notice", 0)
+    if level not in (0, 1, 2):
+        level = 0
+    if elapsed <= args.target:
+        level = 0
+    elif elapsed > args.limit and before > args.limit:
+        if level != 2:
+            print(f"連続超過: {args.limit:g}秒超。試験と準備の内訳を調べ、改善を提案してください")
+        level = 2
+    elif before > args.target:
+        if level == 0:
+            print(f"警告: 目標 {args.target:g}秒を連続して超過")
+        level = 1
+    return {"budget": budget, "notice": level}
 
 
 def invoke(command, **kwargs):
@@ -191,6 +207,7 @@ def run(args, state, scope):
         if code or counts["fail"] or (counts and not counts["pass"]):
             print("未合格: 前回成功の記録は維持します")
             return code or 1
+        current.update(duration_notice(args, elapsed, previous))
         current["signature"] = signature
         candidate = Path(folder) / "next.json"
         candidate.write_text(json.dumps(current), encoding="utf-8")

@@ -27,8 +27,8 @@
 #   - テンプレ残骸（プレースホルダ・HTMLコメント）
 #   - ステータス語彙lint（固定6種: 検討中/進行中/確認待ち/保留/見送り/完了 以外を検出）
 #   - DD-INDEX.md の鮮度
-#
-# 終了コード: 常に 0。--strict 指定時のみ、要対応（⚠️）があれば 1。
+#   - 単一DDでの助言（行数・検証表記）。検証の実施・合否は判定しない。
+# 検査結果は --strict の要対応で終了コード 1。助言は常に非ブロッキング。実行エラーは失敗。
 # 高速化: dd-index-gen.sh と同様、ファイルごとのサブプロセス起動を排除し
 #         単一 awk で一括処理する（Windows + Git Bash の fork コスト対策）。
 # =============================================================================
@@ -123,7 +123,7 @@ fi
 # メタデータ抽出: 単一 awk で全ファイルを一括処理
 # 出力TSV: loc, DD番号, タイトル, 作成日, 更新日, ステータス, ログ日数, DA行数,
 #          DA雛形行数, プレースホルダ数, HTMLコメント数, 受入基準セクション有無,
-#          受入基準行数, 例示行数, Phase数, 🔬なしPhase一覧
+#          受入基準行数, 例示行数, Phase数, 検証の記載を見つけられなかったPhase一覧, 本文行数
 # =============================================================================
 extract() {
     local loc="$1"; shift
@@ -150,12 +150,12 @@ function emit(    n, parts, base, i, num, title) {
     i = index(base, "_")
     if (i > 0) { num = substr(base, 1, i-1); title = substr(base, i+1) }
     else       { num = base; title = "" }
-    printf "%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s\n", \
+    printf "%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%d\n", \
         loc, num, title, created, updated, status, log_days, da_rows, da_scaf, \
-        ph, hc, ac_seen, ac_rows, ac_example, phases, missing
+        ph, hc, ac_seen, ac_rows, ac_example, phases, missing, lines
 }
 FNR == 1 { emit(); reset(); fp = FILENAME }
-{ sub(/\r$/, "") }
+{ sub(/\r$/, ""); lines = FNR }
 # ヘッダ表の値行（| 作成日 | 更新日 | ステータス |）。先頭12行まで見る — dd-index-gen.sh と
 # KANBANビューアも12行。ここだけ8行だと、9〜12行目にある表を索引は読めるのに本スクリプトは
 # 「ステータス未設定」と誤報していた
@@ -166,6 +166,7 @@ FNR <= 12 && created == "" && /^\|[ \t]*[0-9]{4}-[0-9]{2}-[0-9]{2}/ {
 /^## /  { close_phase(); section = trim(substr($0, 4)) }
 /^### / {
     if (section ~ /ログ/) log_days++
+    else if (section ~ /タスク一覧/ && $0 ~ /^### 完了前チェック/) close_phase()
     else if (section ~ /タスク一覧/ && $0 ~ /Phase/) {
         close_phase(); phases++
         # タイトルは最初のコロン（半角/全角）までで切る。sub(/[:：].*/) だと Windows の
@@ -179,9 +180,8 @@ FNR <= 12 && created == "" && /^\|[ \t]*[0-9]{4}-[0-9]{2}-[0-9]{2}/ {
         cur_has = ($0 ~ /Phase[ \t]*0/) ? 1 : 0   # Phase 0 は🔬対象外
     }
 }
-# 🔬絵文字（非BMP）は Windows の gawk の正規表現で照合できない（出力への印字は正常・
-# BMP文字の照合は正常、と実測）ため、タスク文言（機械検証/机上突合/机上検証）で判定する
-section ~ /タスク一覧/ && /機械検証|机上突合|机上検証/ { cur_has = 1 }
+# Git Bash の gawk では絵文字を含む正規表現が不安定なので固定文字列で探す。
+section ~ /タスク一覧/ && (/機械検証|机上突合|机上検証/ || index($0, "🔬")) { cur_has = 1 }
 /\{番号\}|\{タイトル\}|\{日付\}/ { ph++ }
 /<!--/ { hc++ }
 section ~ /DA/ && /^\|[ \t]*[0-9]+[ \t]*\|/ {
@@ -242,6 +242,10 @@ if [ -n "$TARGET_DD" ]; then
         echo "ERROR: $TARGET_DD が見つかりません（$DD_DIR / ${ARCHIVE_DIR}）" >&2
         exit 1
     fi
+    if [ ! -s "$FILE" ]; then
+        echo "ERROR: DDが空です（${FILE##*/}）" >&2
+        exit 1
+    fi
 
     RC=0
     extract "single" "$FILE" | awk -F'\t' \
@@ -251,7 +255,7 @@ function vocab_ok(s) { return (s == "検討中" || s == "進行中" || s == "確
 {
     created=$4; upd=$5; st=$6; logd=$7+0; dar=$8+0; das=$9+0
     ph=$10+0; hc=$11+0; ac_seen=$12+0; ac_rows=$13+0; ac_ex=$14+0
-    phases=$15+0; missing=$16
+    missing=$16; lines=$17+0
     warn = 0
     print "### " fname " ヘルスチェック"
     print ""
@@ -260,11 +264,12 @@ function vocab_ok(s) { return (s == "検討中" || s == "進行中" || s == "確
     else print "- ✅ ヘッダ表: 作成 " created " / 更新 " upd " / ステータス「" st "」"
     if (ph + hc > 0) { print "- ⚠️ テンプレ残骸: プレースホルダ " ph "箇所・HTMLコメント " hc "箇所 → 除去する"; warn++ }
     else print "- ✅ テンプレ残骸なし"
-    if (ac_seen == 0) print "- ℹ️ 受け入れ基準セクションなし（旧テンプレ由来なら可）"
+    if (ac_seen == 0 && newmode) { print "- ⚠️ 新規DDの受け入れ基準がありません"; warn++ }
+    else if (ac_seen == 0) print "- ℹ️ 受け入れ基準セクションなし（旧テンプレ由来なら可）"
     else if (ac_rows == 0 || ac_rows == ac_ex) { print "- ⚠️ 受け入れ基準が未記入（例示行のみ）→ 操作→期待結果の形で記入する"; warn++ }
     else print "- ✅ 受け入れ基準 " ac_rows "件"
-    if (missing != "") { print "- ⚠️ 🔬機械検証タスクがないPhase: " missing; warn++ }
-    else if (phases > 0) print "- ✅ 全Phaseに🔬機械検証タスクあり（" phases " Phase）"
+    if (missing != "") print "- ℹ️ 検証の記載を確認: " missing "。まとめて検証する場合は対象に含まれるか確認"
+    if (lines > 200) print "- ℹ️ 本文 " lines "行。判断や残作業を追いづらい場合は詳細を添付へ"
     if (logd <= 1) print "- ℹ️ ログは作成時の1件のみ（作業を進めたら日付ごとに追記）"
     else print "- ✅ ログ " logd "日分"
     if (dar > 0 && das >= dar) {
@@ -278,6 +283,7 @@ function vocab_ok(s) { return (s == "検討中" || s == "進行中" || s == "確
     exit (warn > 0 ? 10 : 0)
 }' || RC=$?
 
+    if [ "$RC" -ne 0 ] && [ "$RC" -ne 10 ]; then exit "$RC"; fi
     if [ "$STRICT" -eq 1 ] && [ "$RC" -eq 10 ]; then exit 1; fi
     exit 0
 fi
@@ -376,5 +382,6 @@ if [ -f "$DD_DIR/DD-INDEX.md" ] && [ ${#DD_FILES[@]} -gt 0 ]; then
     fi
 fi
 
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 10 ]; then exit "$RC"; fi
 if [ "$STRICT" -eq 1 ] && [ "$RC" -eq 10 ]; then exit 1; fi
 exit 0

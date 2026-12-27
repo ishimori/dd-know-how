@@ -50,7 +50,10 @@ class CheckTests(unittest.TestCase):
     def test_comparison_and_goals(self):
         self.write_events(["pass", "invoice", 1], ["setup", "data", 2])
         opts = ("--budget", "0.000001", "0.000002", "--goal", "save", "4")
-        self.assertNotIn("前回成功比", self.check(*opts))
+        first = self.check(*opts)
+        self.assertNotIn("前回成功比", first)
+        self.assertNotIn("連続超過", first)
+        self.assertNotIn("警告", first)
         self.write_events(["pass", "invoice", 4], ["setup", "data", 3],
                           ["save", "edit", 3.5], ["save", "edit", 5], ["skip", "later", 0])
         output = self.check(*opts)
@@ -61,6 +64,19 @@ class CheckTests(unittest.TestCase):
         changed = self.check(command=[PYTHON, "-c", "pass"])
         self.assertNotIn("前回成功比", changed)
         self.assertIn("コマンドが変わった", changed)
+
+    def test_warn_once_per_sustained_level(self):
+        opts = ("--budget", "0.000001", "9999")
+        self.assertNotIn("警告", self.check(*opts))
+        (self.root / "fault").touch()
+        self.assertNotIn("警告", self.check(*opts, code=17))
+        (self.root / "fault").unlink()
+        self.assertIn("警告: 目標", self.check(*opts))
+        self.assertNotIn("警告", self.check(*opts))
+        severe = ("--budget", "0.000001", "0.000002")
+        self.assertNotIn("連続超過", self.check(*severe))
+        self.assertIn("連続超過", self.check(*severe))
+        self.assertNotIn("連続超過", self.check(*severe))
 
     def test_failed_or_invalid_run_preserves_success(self):
         self.check()
