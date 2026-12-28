@@ -33,11 +33,11 @@ class CheckTests(unittest.TestCase):
             "    Path(sys.argv[1]).write_bytes(Path('xml').read_bytes())\n"
             "if Path('fault').exists(): sys.exit(17)\n", encoding="utf-8")
 
-    def check(self, *options, kind="target", command=None, code=0):
+    def check(self, *options, kind="target", command=None, code=0, env=None):
         result = subprocess.run(
             [PYTHON, "-X", "utf8", self.script, kind, "local", *options, "--",
              *(command or [PYTHON, self.child])],
-            cwd=self.script.parent, encoding="utf-8", errors="replace",
+            cwd=self.script.parent, env=env, encoding="utf-8", errors="replace",
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.assertEqual(result.returncode, code, result.stdout)
         self.assertNotIn("Traceback", result.stdout)
@@ -88,6 +88,7 @@ class CheckTests(unittest.TestCase):
         self.write_events()
         self.check(code=2)
         for row, exit_code in ((["pass", "x", -1], 2), (["pass", "x", "NaN"], 2),
+                               (["pass", "   ", 1], 2), (["pass", "", 1], 2),
                                (["fail", "x", 1], 1), (["skip", "x", 0], 1)):
             self.write_events(row)
             self.check(code=exit_code)
@@ -123,6 +124,29 @@ class CheckTests(unittest.TestCase):
             output = self.check("--before", PYTHON, self.child, flag, "wave", code=2)
             self.assertIn("place dd-check options before --before", output)
         self.assertFalse((self.root / "ran").exists())
+
+    @unittest.skipUnless(os.name == "nt", "Windows npm.cmd lookup")
+    def test_npm_cmd_for_preflight_and_test(self):
+        (self.root / "npm.cmd").write_text("@echo %~1>>steps.txt\n", encoding="ascii")
+        env = {**os.environ, "PATH": str(self.root) + os.pathsep + os.environ["PATH"]}
+        self.check("--before", "npm", "check ready", command=["npm", "run tests"], env=env)
+        self.assertEqual((self.root / "steps.txt").read_text().splitlines(),
+                         ["check ready", "run tests"])
+
+    def test_junit_name_preserves_fullwidth_space_and_distinct_baselines(self):
+        for seconds in (1, 4):
+            (self.root / "xml").write_text(
+                f'<testsuite><testcase name="勤務　予定&#10;保存" time="{seconds}"/>'
+                '<testcase name="勤務　予定 保存" time="6"/></testsuite>', encoding="utf-8")
+            output = self.check(command=[PYTHON, self.child, "{junit}"])
+        self.assertIn("成功 2件", output)
+        self.assertIn("増加 test 勤務　予定 保存 1.00秒 → 4.00秒", output)
+
+    def test_event_name_prints_on_one_line_without_controls(self):
+        self.write_events(["save", "勤務　予定\n保存\x1b完了", 1])
+        output = self.check()
+        self.assertIn("操作 save 勤務　予定 保存 完了 1.000秒", output)
+        self.assertNotIn("\x1b", output)
 
     def test_names_outside_pipe_encoding(self):
         self.write_events(["save", "\U0001f947", 0.1])

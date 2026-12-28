@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -102,11 +103,16 @@ def events(path, junit):
                 yield item
 
 
+def display_name(name):
+    """Keep Japanese spacing and prevent names from adding lines or terminal controls."""
+    return "".join(c if c.isprintable() or c == "\u3000" else " " for c in name)
+
+
 def report(args, elapsed, previous, items):
     counts, samples = Counter(), {}
     for kind, name, seconds in items:
         if (kind not in OUTCOMES | GOALS.keys() | {"setup"} or not isinstance(name, str)
-                or not name or not name.isprintable() or type(seconds) not in (int, float)
+                or not name.strip() or type(seconds) not in (int, float)
                 or not 0 <= seconds < math.inf):
             raise ValueError
         if kind in OUTCOMES:
@@ -128,12 +134,12 @@ def report(args, elapsed, previous, items):
         if kind in args.goals:
             target = args.goals[kind]
             mark = "警告" if seconds > target else "操作"
-            print(f"{mark} {kind} {name} {seconds:.3f}秒 (目標 {target:g}秒)")
+            print(f"{mark} {kind} {display_name(name)} {seconds:.3f}秒 (目標 {target:g}秒)")
         before = previous.get("times", {}).get(key)
         if before is not None and seconds - before >= max(0.5, before * 0.2):
             increases.append((seconds - before, kind, name, before, seconds))
     for _, kind, name, before, now in sorted(increases, reverse=True)[:10]:
-        print(f"増加 {kind} {name} {before:.2f}秒 → {now:.2f}秒")
+        print(f"増加 {kind} {display_name(name)} {before:.2f}秒 → {now:.2f}秒")
     return {"total": elapsed, "times": times}, counts
 
 
@@ -160,6 +166,9 @@ def duration_notice(args, elapsed, previous):
 
 
 def invoke(command, **kwargs):
+    # On Windows npm is usually npm.cmd. Resolve only the executable, keeping argv separate.
+    if os.name == "nt" and command[0].casefold() == "npm":
+        command = [shutil.which("npm") or command[0], *command[1:]]
     code = subprocess.run(command, **kwargs).returncode
     return code if code >= 0 else 128 - code
 
