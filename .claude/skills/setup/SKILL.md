@@ -142,7 +142,7 @@ Hooks はLLMの行動を制限するガードレールであり、LLM自身が�
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/pre-edit-guard.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-edit-guard.sh\" || exit 2",
             "timeout": 5
           }
         ]
@@ -154,7 +154,7 @@ Hooks はLLMの行動を制限するガードレールであり、LLM自身が�
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/post-bash-dd-archive-reminder.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-bash-dd-archive-reminder.sh\"",
             "timeout": 5
           }
         ]
@@ -164,7 +164,7 @@ Hooks はLLMの行動を制限するガードレールであり、LLM自身が�
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/hooks/post-edit-lint.mjs",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit-lint.mjs\"",
             "timeout": 15
           }
         ]
@@ -175,6 +175,8 @@ Hooks はLLMの行動を制限するガードレールであり、LLM自身が�
 ```
 
 > `PostToolUse` の `Edit|Write` エントリは、Lintヒント基盤（ステップ7b）の導入を選択した場合のみ追加する。
+
+> パスは `$CLAUDE_PROJECT_DIR` を基準に書く。相対パスだと、作業フォルダがルート以外のときにフックが見つからず、編集ガードが効かないまま編集が通る。編集ガードの `|| exit 2` は、起動に失敗したときも編集を止めるためのもの（外さない）。
 
 **⛔ LLMによる settings.json / settings.local.json の編集は禁止。** ユーザーが設定完了を報告するまで待つこと。
 

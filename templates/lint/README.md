@@ -26,7 +26,7 @@ LLMがコードを書く → Lintが「何が悪いか + どう直すか（P規�
    ```json
    {
      "matcher": "Edit|Write",
-     "hooks": [{ "type": "command", "command": "node .claude/hooks/post-edit-lint.mjs" }]
+     "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit-lint.mjs\"" }]
    }
    ```
 4. （任意）大規模プロジェクトでは型情報ルールを除外した Fast 設定 `tools/eslint-fast.config.js` を用意すると hook が約1.5秒で完走する（型情報付きは10秒超になりHookには不向き。型チェックは build / precheck で実行する）

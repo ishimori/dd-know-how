@@ -8,6 +8,16 @@
 >
 > v8 以降、`scripts/dd-update.sh` は差分レポートを出すだけで、ファイルを変更しない。取り込みはレポートを見て1ファイルずつ行う（手順は v8）。v4〜v7 の手順にある「dd-update.sh で取り込む」も、この手順に読み替える。
 
+## 未リリース　フックをプロジェクトルート基準のパスで呼ぶ（対応推奨）
+
+`.claude/settings.json`（または `settings.local.json`）で、フックを `bash .claude/hooks/…` のような相対パスで呼んでいる導入先が対象。作業フォルダがルート以外だとフックが見つからず、編集ガードが効かないまま編集が通る。差分レポートには出ない。
+
+1. `command` を次のように書き換える。**設定ファイルの編集は人が行う**（AI は書き換え後の全文を示すまで）。使っていないフックの行は不要。
+   - 編集ガード: `"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-edit-guard.sh\" || exit 2"`
+   - アーカイブ通知: `"bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-bash-dd-archive-reminder.sh\""`
+   - Lintヒント: `"node \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit-lint.mjs\""`
+2. プロジェクトの外のフォルダから編集ガードの `command` を実行し（`CLAUDE_PROJECT_DIR` にルートを設定し、標準入力に `{"tool_input":{"file_path":"<ルート>/.env"}}` を渡す）、終了コードが 2 になることを確かめる。`CLAUDE_PROJECT_DIR` を存在しないフォルダにしても 2 になる。
+
 ## 未リリース　Windowsでのnpm起動と日本語の試験名
 
 任意の `scripts/dd-check.py` を使っている導入先が対象。次回の通常更新時に `bash scripts/dd-update.sh` の差分レポートでこのファイルを確認し、独自の変更を残して取り込む。未導入なら対応不要。
